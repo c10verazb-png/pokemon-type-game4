@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>タイプ相性ゲーム 最終版</title>
+
+<style>
+body{
+  font-family:sans-serif;
+  background:linear-gradient(135deg,#ff7eb3,#65d6ff);
+  text-align:center;
+  color:#fff;
+}
+
+h1{margin:20px;}
+
+.screen{display:none;}
+.active{display:block;}
+
+.card{
+  background:white;
+  color:#333;
+  margin:20px;
+  padding:20px;
+  border-radius:20px;
+  box-shadow:0 10px 25px rgba(0,0,0,0.2);
+}
+
+.type{
+  padding:6px 10px;
+  border-radius:10px;
+  margin:5px;
+  display:inline-block;
+  font-weight:bold;
+  color:#fff;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+
+button{
+  padding:15px;
+  font-size:16px;
+  border:none;
+  border-radius:15px;
+  font-weight:bold;
+  color:#fff;
+}
+
+.startBtn{background:#4caf50;}
+.retryBtn{background:#ff5252;}
+
+.superBtn{background:#FFD700;}
+.goodBtn{background:#ff9800;}
+.normalBtn{background:#888;}
+.badBtn{background:#03a9f4;}
+.verybadBtn{background:#1565c0;}
+.noneBtn{background:#000;}
+
+.super{color:#FFD700;}
+.good{color:#ff9800;}
+.normal{color:#888;}
+.bad{color:#03a9f4;}
+.verybad{color:#1565c0;}
+.none{color:#000;}
+
+.timer{
+  height:10px;
+  background:#ddd;
+  border-radius:10px;
+  overflow:hidden;
+  margin-bottom:10px;
+}
+
+.bar{
+  height:100%;
+  background:#ff5252;
+  width:100%;
+}
+
+.flash{animation:flash 0.4s;}
+@keyframes flash{
+  0%{background:#fff;}
+  50%{background:#a5ffb0;}
+  100%{background:#fff;}
+}
+
+.shake{animation:shake 0.4s;}
+@keyframes shake{
+  0%{transform:translateX(0);}
+  25%{transform:translateX(-5px);}
+  50%{transform:translateX(5px);}
+  75%{transform:translateX(-5px);}
+  100%{transform:translateX(0);}
+}
+</style>
+</head>
+
+<body>
+
+<h1>タイプ相性ゲーム</h1>
+
+<!-- スタート画面 -->
+<div id="startScreen" class="screen active">
+  <div class="card">
+    <h2>スタート！</h2>
+    <button class="startBtn" onclick="startGame()">ゲーム開始</button>
+  </div>
+</div>
+
+<!-- ゲーム画面 -->
+<div id="gameScreen" class="screen">
+  <div class="card" id="card">
+    <div class="timer"><div class="bar" id="bar"></div></div>
+
+    <p id="question"></p>
+    <div id="buttons" class="grid"></div>
+
+    <p id="result"></p>
+    <p>スコア: <span id="score">0</span></p>
+    <p>ミス: <span id="miss">0</span> / 5</p>
+  </div>
+</div>
+
+<!-- ゲームオーバー -->
+<div id="gameOverScreen" class="screen">
+  <div class="card">
+    <h2>ゲームオーバー</h2>
+    <p>スコア: <span id="finalScore"></span></p>
+    <button class="retryBtn" onclick="startGame()">もう一回</button>
+  </div>
+</div>
+
+<audio id="correctSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_c76b4d.mp3"></audio>
+<audio id="wrongSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_6c3e2f.mp3"></audio>
+
+<script>
+const typeColors={
+"ほのお":"#f08030","みず":"#6890f0","でんき":"#f8d030","くさ":"#78c850",
+"こおり":"#98d8d8","かくとう":"#c03028","どく":"#a040a0","じめん":"#e0c068",
+"ひこう":"#a890f0","エスパー":"#f85888","むし":"#a8b820","いわ":"#b8a038",
+"ゴースト":"#705898","ドラゴン":"#7038f8","あく":"#705848","はがね":"#b8b8d0",
+"フェアリー":"#ee99ac","ノーマル":"#a8a878"
+};
+
+const types=Object.keys(typeColors);
+
+const chart={
+"ノーマル":{"いわ":0.5,"ゴースト":0,"はがね":0.5},
+"ほのお":{"くさ":2,"こおり":2,"むし":2,"はがね":2,"ほのお":0.5,"みず":0.5,"いわ":0.5,"ドラゴン":0.5},
+"みず":{"ほのお":2,"じめん":2,"いわ":2,"みず":0.5,"くさ":0.5,"ドラゴン":0.5},
+"でんき":{"みず":2,"ひこう":2,"でんき":0.5,"くさ":0.5,"ドラゴン":0.5,"じめん":0},
+"くさ":{"みず":2,"じめん":2,"いわ":2,"ほのお":0.5,"くさ":0.5,"どく":0.5,"ひこう":0.5,"むし":0.5,"ドラゴン":0.5,"はがね":0.5},
+"こおり":{"くさ":2,"じめん":2,"ひこう":2,"ドラゴン":2,"ほのお":0.5,"みず":0.5,"こおり":0.5,"はがね":0.5},
+"かくとう":{"ノーマル":2,"こおり":2,"いわ":2,"あく":2,"はがね":2,"どく":0.5,"ひこう":0.5,"エスパー":0.5,"むし":0.5,"フェアリー":0.5,"ゴースト":0},
+"どく":{"くさ":2,"フェアリー":2,"どく":0.5,"じめん":0.5,"いわ":0.5,"ゴースト":0.5,"はがね":0},
+"じめん":{"ほのお":2,"でんき":2,"どく":2,"いわ":2,"はがね":2,"くさ":0.5,"むし":0.5,"ひこう":0},
+"ひこう":{"くさ":2,"かくとう":2,"むし":2,"でんき":0.5,"いわ":0.5,"はがね":0.5},
+"エスパー":{"かくとう":2,"どく":2,"エスパー":0.5,"はがね":0.5,"あく":0},
+"むし":{"くさ":2,"エスパー":2,"あく":2,"ほのお":0.5,"かくとう":0.5,"どく":0.5,"ひこう":0.5,"ゴースト":0.5,"はがね":0.5,"フェアリー":0.5},
+"いわ":{"ほのお":2,"こおり":2,"ひこう":2,"むし":2,"かくとう":0.5,"じめん":0.5,"はがね":0.5},
+"ゴースト":{"エスパー":2,"ゴースト":2,"あく":0.5,"ノーマル":0},
+"ドラゴン":{"ドラゴン":2,"はがね":0.5,"フェアリー":0},
+"あく":{"エスパー":2,"ゴースト":2,"かくとう":0.5,"あく":0.5,"フェアリー":0.5},
+"はがね":{"こおり":2,"いわ":2,"フェアリー":2,"ほのお":0.5,"みず":0.5,"でんき":0.5,"はがね":0.5},
+"フェアリー":{"かくとう":2,"ドラゴン":2,"あく":2,"ほのお":0.5,"どく":0.5,"はがね":0.5}
+};
+
+let score=0,time=5,timer,miss=0;
+
+function show(screen){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  screen.classList.add("active");
+}
+
+function startGame(){
+  score=0;
+  miss=0;
+  scoreEl.innerText=0;
+  missEl.innerText=0;
+  show(gameScreen);
+  newQ();
+}
+
+function gameOver(){
+  show(gameOverScreen);
+  finalScore.innerText=score;
+}
+
+function span(t){
+  return `<span class="type" style="background:${typeColors[t]}">${t}</span>`;
+}
+
+function rand(){return types[Math.floor(Math.random()*types.length)];}
+
+function getClass(ans){
+  return {"超ばつぐん":"super","ばつぐん":"good","ふつう":"normal",
+  "いまひとつ":"bad","かなりいまひとつ":"verybad","こうかなし":"none"}[ans];
+}
+
+function getBtnClass(ans){return getClass(ans)+"Btn";}
+
+function startTimer(ans){
+  time=5;
+  clearInterval(timer);
+
+  timer=setInterval(()=>{
+    time-=0.1;
+    bar.style.width=(time/5*100)+"%";
+
+    if(time<=0){
+      clearInterval(timer);
+      miss++;
+      missEl.innerText=miss;
+
+      if(miss>=5) return gameOver();
+
+      result.innerHTML="<span class='wrong'>時間切れ！ 正解:"+ans+"</span>";
+      wrongSound.play();
+      setTimeout(newQ,800);
+    }
+  },100);
+}
+
+function newQ(){
+  result.innerHTML="";
+  buttons.innerHTML="";
+
+  const atk=rand();
+  const d1=rand();
+  const d2=Math.random()<0.5?null:rand();
+
+  let m=1;
+  if(chart[atk][d1]!=undefined) m*=chart[atk][d1];
+  if(d2 && chart[atk][d2]!=undefined) m*=chart[atk][d2];
+
+  let ans = m===0?"こうかなし":m===4?"超ばつぐん":m===2?"ばつぐん":
+            m===1?"ふつう":m===0.5?"いまひとつ":"かなりいまひとつ";
+
+  question.innerHTML = span(atk)+" → "+span(d1)+(d2?" / "+span(d2):"");
+
+  const choices=["超ばつぐん","ばつぐん","ふつう","いまひとつ","かなりいまひとつ","こうかなし"];
+
+  choices.forEach(c=>{
+    const b=document.createElement("button");
+    b.innerText=c;
+    b.className=getBtnClass(c);
+
+    b.onclick=()=>{
+      clearInterval(timer);
+
+      if(c===ans){
+        result.innerHTML="<span class='correct'>正解！</span>";
+        correctSound.play();
+        score++;
+      }else{
+        miss++;
+        missEl.innerText=miss;
+        result.innerHTML="<span class='wrong'>不正解 正解:"+ans+"</span>";
+        wrongSound.play();
+      }
+
+      scoreEl.innerText=score;
+
+      if(miss>=5) return setTimeout(gameOver,600);
+
+      setTimeout(newQ,600);
+    };
+
+    buttons.appendChild(b);
+  });
+
+  bar.style.width="100%";
+  startTimer(ans);
+}
+
+const question=document.getElementById("question");
+const buttons=document.getElementById("buttons");
+const result=document.getElementById("result");
+const scoreEl=document.getElementById("score");
+const missEl=document.getElementById("miss");
+const bar=document.getElementById("bar");
+
+const startScreen=document.getElementById("startScreen");
+const gameScreen=document.getElementById("gameScreen");
+const gameOverScreen=document.getElementById("gameOverScreen");
+const finalScore=document.getElementById("finalScore");
+</script>
+
+</body>
+</html>
